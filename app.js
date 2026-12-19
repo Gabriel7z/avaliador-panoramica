@@ -1,4 +1,5 @@
 import { AnalisadorWebV3 } from "./inference.js";
+import { ehPdf, abrirPdf, prepararPaginaPdf } from "./pdf_support.js";
 
 const analisador = new AnalisadorWebV3();
 
@@ -31,6 +32,13 @@ const els = {
   findingsList: document.getElementById("findingsList"),
   teethGrid: document.getElementById("teethGrid"),
   budgetBox: document.getElementById("budgetBox"),
+  pdfBar: document.getElementById("pdfBar"),
+  pdfName: document.getElementById("pdfName"),
+  pdfPager: document.getElementById("pdfPager"),
+  pdfPageLabel: document.getElementById("pdfPageLabel"),
+  btnPdfPrev: document.getElementById("btnPdfPrev"),
+  btnPdfNext: document.getElementById("btnPdfNext"),
+  pdfNote: document.getElementById("pdfNote"),
 };
 
 let currentBitmap = null;
@@ -38,6 +46,9 @@ let currentResult = null;
 let selectedFindingIdx = null;
 let currentName = "panoramica";
 let isAnalyzing = false;
+let pdfAtual = null;      // documento PDF aberto (pdf.js)
+let pdfPagina = 1;
+let pdfNome = "";
 
 function showError(msg) {
   els.errorBox.textContent = msg;
@@ -256,7 +267,7 @@ function renderResults(res) {
   }
 }
 
-async function analyzeBlob(blob, label) {
+async function analisarFonte(obterBitmap, label) {
   if (isAnalyzing) return;
   isAnalyzing = true;
   clearError();
@@ -273,7 +284,8 @@ async function analyzeBlob(blob, label) {
   els.busyText.textContent = "Carregando imagem...";
 
   try {
-    const bitmap = await loadBitmapFromBlob(blob);
+    const bitmap = await obterBitmap((t) => { els.busyText.textContent = t; });
+    if (currentBitmap && currentBitmap !== bitmap && typeof currentBitmap.close === "function") currentBitmap.close();
     currentBitmap = bitmap;
     els.imageMeta.textContent = `${bitmap.width} × ${bitmap.height}px`;
     renderCanvas();
@@ -298,6 +310,66 @@ async function analyzeBlob(blob, label) {
     els.busyOverlay.classList.add("hidden");
     isAnalyzing = false;
   }
+}
+
+function esconderPdfBar() {
+  els.pdfBar.classList.add("hidden");
+  if (pdfAtual) { try { pdfAtual.destroy(); } catch {} }
+  pdfAtual = null;
+}
+
+async function analyzeBlob(blob, label) {
+  if (isAnalyzing) return;
+  if (await ehPdf(blob)) return analyzePdf(blob, label);
+  esconderPdfBar();
+  return analisarFonte(() => loadBitmapFromBlob(blob), label);
+}
+
+function atualizarPdfBar(info) {
+  const n = pdfAtual.numPages;
+  els.pdfBar.classList.remove("hidden");
+  els.pdfName.textContent = pdfNome;
+  els.pdfPager.classList.toggle("hidden", n <= 1);
+  els.pdfPageLabel.textContent = `Página ${pdfPagina} de ${n}`;
+  els.btnPdfPrev.disabled = pdfPagina <= 1;
+  els.btnPdfNext.disabled = pdfPagina >= n;
+  els.pdfNote.textContent = info?.recortado
+    ? "Margens/áreas vazias ao redor da radiografia foram recortadas automaticamente antes da análise."
+    : "";
+}
+
+async function analisarPaginaPdf() {
+  const pagina = pdfPagina;
+  let infoRecorte = null;
+  await analisarFonte(async (stage) => {
+    stage(`Lendo PDF (página ${pagina})...`);
+    const { canvas, info } = await prepararPaginaPdf(pdfAtual, pagina);
+    infoRecorte = info;
+    if (typeof createImageBitmap === "function") return await createImageBitmap(canvas);
+    return canvas;
+  }, pdfAtual.numPages > 1 ? `${pdfNome} — página ${pagina}` : pdfNome);
+  if (pdfAtual) atualizarPdfBar(infoRecorte);
+}
+
+async function analyzePdf(blob, label) {
+  clearError();
+  esconderPdfBar();
+  try {
+    pdfAtual = await abrirPdf(blob);
+  } catch (err) {
+    showError(err?.message || String(err));
+    return;
+  }
+  pdfPagina = 1;
+  pdfNome = label || "documento.pdf";
+  await analisarPaginaPdf();
+}
+
+async function irParaPaginaPdf(nova) {
+  if (!pdfAtual || isAnalyzing) return;
+  if (nova < 1 || nova > pdfAtual.numPages || nova === pdfPagina) return;
+  pdfPagina = nova;
+  await analisarPaginaPdf();
 }
 
 // Eventos
@@ -335,7 +407,9 @@ for (const btn of els.sampleBtns) {
       const resp = await fetch(url);
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const blob = await resp.blob();
-      await analyzeBlob(blob, label);
+      if (isAnalyzing) return;
+      esconderPdfBar();
+      await analisarFonte(() => loadBitmapFromBlob(blob), label);
     } catch (err) {
       showError("Não foi possível abrir o exemplo: " + err.message);
     }
@@ -354,6 +428,9 @@ els.btnDownload.addEventListener("click", () => {
   link.href = els.canvas.toDataURL("image/png");
   link.click();
 });
+
+els.btnPdfPrev.addEventListener("click", () => irParaPaginaPdf(pdfPagina - 1));
+els.btnPdfNext.addEventListener("click", () => irParaPaginaPdf(pdfPagina + 1));
 
 // Pré-carrega os modelos assim que a página abre
 window.addEventListener("DOMContentLoaded", () => {

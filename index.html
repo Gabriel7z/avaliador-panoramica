@@ -44,8 +44,8 @@
     </section>
 
     <section class="card input-card">
-      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Selecionar ou arrastar radiografia panorâmica">
-        <input type="file" id="fileInput" accept="image/*" hidden />
+      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Selecionar ou arrastar radiografia panorâmica (imagem ou PDF)">
+        <input type="file" id="fileInput" accept="image/*,.pdf,application/pdf" hidden />
         <div class="dropzone-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
@@ -55,9 +55,9 @@
         </div>
         <div class="dropzone-text">
           <strong>Enviar radiografia panorâmica</strong>
-          <span>Toque para escolher da galeria, tirar foto ou arraste a imagem (PNG, JPG, WEBP)</span>
+          <span>Toque para escolher da galeria, dos arquivos, tirar foto ou arraste aqui — imagens (PNG, JPG, WEBP) ou PDF</span>
         </div>
-        <button type="button" class="btn btn-primary" id="btnChoose">Selecionar imagem</button>
+        <button type="button" class="btn btn-primary" id="btnChoose">Selecionar imagem ou PDF</button>
       </div>
 
       <div class="samples-bar">
@@ -105,6 +105,17 @@
             <div class="spinner"></div>
             <p id="busyText">Analisando radiografia...</p>
           </div>
+        </div>
+
+        <div class="pdf-bar hidden" id="pdfBar">
+          <span class="pdf-badge">PDF</span>
+          <span class="pdf-name" id="pdfName"></span>
+          <div class="pdf-pager" id="pdfPager">
+            <button type="button" class="btn btn-ghost btn-sm" id="btnPdfPrev" aria-label="Página anterior">‹ Anterior</button>
+            <span class="pdf-page-label" id="pdfPageLabel">Página 1 de 1</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnPdfNext" aria-label="Próxima página">Próxima ›</button>
+          </div>
+          <span class="pdf-note" id="pdfNote"></span>
         </div>
 
         <div class="legend">

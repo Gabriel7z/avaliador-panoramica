@@ -674,3 +674,61 @@ html, body {
     max-height: none;
   }
 }
+
+/* PDF */
+.pdf-bar {
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  font-size: 0.84rem;
+}
+
+.pdf-badge {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #ef4444;
+  color: #fff;
+}
+
+.pdf-name {
+  color: var(--text);
+  font-weight: 600;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pdf-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.pdf-page-label {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pdf-note {
+  flex-basis: 100%;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.pdf-note:empty { display: none; }
+
+@media (max-width: 600px) {
+  .pdf-pager { margin-left: 0; width: 100%; justify-content: space-between; }
+  .pdf-name { max-width: 70%; }
+}
