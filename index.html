@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1220" />
+  <title>Avaliador de Panorâmica Odontológica (IA v3)</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230ea5e9'/%3E%3Cpath d='M10 7c-2.5 0-4 2-4 4.8 0 3.6 1.7 7.2 2.6 11.2.6 2.4 1.8 3.2 2.7 3.2 1 0 1.6-1.1 2-3.2.5-2 1-3 2.7-3s2.2 1 2.7 3c.4 2.1 1 3.2 2 3.2.9 0 2.1-.8 2.7-3.2.9-4 2.6-7.6 2.6-11.2C26 9 24.5 7 22 7c-1.7 0-3.2.9-6 .9S11.7 7 10 7z' fill='%23fff'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="./vendor/ort/ort.wasm.min.js" defer></script>
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 3.5c-2.2 0-3.5 1.8-3.5 4.2 0 3.2 1.5 6.4 2.3 10 .5 2.1 1.6 2.8 2.4 2.8.9 0 1.4-1 1.8-2.8.4-1.8.9-2.7 2-2.7s1.6.9 2 2.7c.4 1.8.9 2.8 1.8 2.8.8 0 1.9-.7 2.4-2.8.8-3.6 2.3-6.8 2.3-10 0-2.4-1.3-4.2-3.5-4.2-1.5 0-2.8.8-5 .8s-3.5-.8-5-.8Z"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Avaliador de Panorâmica Odontológica <span class="badge-v3">IA v3</span></h1>
+          <p class="subtitle">Execução 100% local no navegador • Suas imagens não são enviadas para nenhum servidor</p>
+        </div>
+      </div>
+      <div class="model-pill" id="modelPill" data-state="loading">
+        <span class="dot"></span>
+        <span id="modelPillText">Carregando modelos...</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <section class="card progress-card" id="progressCard">
+      <div class="progress-head">
+        <span id="progressLabel">Baixando modelos de IA (~21 MB na 1ª abertura)...</span>
+        <strong id="progressPct">0%</strong>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+      </div>
+      <p class="progress-hint" id="progressHint">Depois da primeira abertura, os arquivos ficam em cache no navegador.</p>
+    </section>
+
+    <section class="card input-card">
+      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Selecionar ou arrastar radiografia panorâmica">
+        <input type="file" id="fileInput" accept="image/*" hidden />
+        <div class="dropzone-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+        </div>
+        <div class="dropzone-text">
+          <strong>Enviar radiografia panorâmica</strong>
+          <span>Toque para escolher da galeria, tirar foto ou arraste a imagem (PNG, JPG, WEBP)</span>
+        </div>
+        <button type="button" class="btn btn-primary" id="btnChoose">Selecionar imagem</button>
+      </div>
+
+      <div class="samples-bar">
+        <span class="samples-label">Ou teste agora com um exemplo:</span>
+        <div class="samples-actions">
+          <button type="button" class="btn btn-secondary sample-btn" data-sample="./samples/sample_panoramica_1.png" data-label="Exemplo 1">
+            Exemplo 1
+          </button>
+          <button type="button" class="btn btn-secondary sample-btn" data-sample="./samples/sample_panoramica_2.png" data-label="Exemplo 2">
+            Exemplo 2
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <div class="alert alert-error hidden" id="errorBox" role="alert"></div>
+
+    <section class="workspace hidden" id="workspace">
+      <div class="card viewer-card">
+        <div class="viewer-toolbar">
+          <div class="viewer-title-wrap">
+            <h2 id="imageTitle">Radiografia</h2>
+            <span class="meta-dim" id="imageMeta"></span>
+          </div>
+          <div class="toggles">
+            <label class="toggle">
+              <input type="checkbox" id="chkAchados" checked />
+              <span>Achados</span>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="chkDentes" checked />
+              <span>Dentes (FDI)</span>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="chkRotulos" checked />
+              <span>Rótulos</span>
+            </label>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnDownload" disabled>Baixar PNG</button>
+          </div>
+        </div>
+
+        <div class="canvas-stage" id="canvasStage">
+          <canvas id="panoCanvas"></canvas>
+          <div class="busy-overlay hidden" id="busyOverlay">
+            <div class="spinner"></div>
+            <p id="busyText">Analisando radiografia...</p>
+          </div>
+        </div>
+
+        <div class="legend">
+          <span class="legend-item"><i style="background:#f59e0b"></i> Cárie</span>
+          <span class="legend-item"><i style="background:#f97316"></i> Cárie profunda</span>
+          <span class="legend-item"><i style="background:#ef4444"></i> Lesão periapical</span>
+          <span class="legend-item"><i style="background:#a855f7"></i> Dente incluso</span>
+          <span class="legend-item"><i style="background:#38bdf8"></i> Dente (FDI)</span>
+        </div>
+      </div>
+
+      <aside class="results-col">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Dentes detectados</span>
+            <strong class="stat-value" id="statDentes">—</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Possíveis achados</span>
+            <strong class="stat-value" id="statAchados">—</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Tempo (WASM)</span>
+            <strong class="stat-value" id="statTempo">—</strong>
+          </div>
+        </div>
+
+        <div class="card findings-card">
+          <div class="card-head">
+            <h3>Possíveis achados</h3>
+            <span class="hint-sm" id="findingsHint">Toque em um item para destacar na imagem</span>
+          </div>
+          <div id="findingsList" class="findings-list"></div>
+        </div>
+
+        <details class="card accordion">
+          <summary>
+            <span>Resumo por dente (FDI)</span>
+            <span class="chevron" aria-hidden="true">▾</span>
+          </summary>
+          <div id="teethGrid" class="teeth-grid"></div>
+        </details>
+
+        <details class="card accordion">
+          <summary>
+            <span>Rascunho de procedimentos (referência)</span>
+            <span class="chevron" aria-hidden="true">▾</span>
+          </summary>
+          <div id="budgetBox" class="budget-box"></div>
+        </details>
+
+        <p class="disclaimer">
+          <strong>Aviso importante:</strong> resultado gerado por inteligência artificial (modelo v3).
+          Os itens listados representam <em>possíveis</em> achados para apoio visual e triagem inicial —
+          não substituem avaliação, exames complementares nem diagnóstico clínico de um cirurgião-dentista.
+        </p>
+      </aside>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      Avaliador de Panorâmica Odontológica (IA v3) • Processamento local via WebAssembly (ONNX Runtime Web)
+    </div>
+  </footer>
+</body>
+</html>
